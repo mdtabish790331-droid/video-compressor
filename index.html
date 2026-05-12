@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VideoPress — Compress</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a25;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0f0f8;
+    --muted: #6b6b85;
+    --accent: #7c5cfc;
+    --accent2: #a78bfa;
+    --green: #22d3a0;
+    --red: #f87171;
+    --amber: #fbbf24;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem 5rem;
+  }
+
+  /* Ambient glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 700px; height: 400px;
+    background: radial-gradient(ellipse, rgba(124,92,252,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; width: 100%; max-width: 680px; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 3rem; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 2rem;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 6vw, 3.5rem);
+    font-weight: 800; line-height: 1.05;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, #fff 30%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.75rem;
+  }
+  .subtitle { color: var(--muted); font-size: 1rem; font-weight: 300; }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: 20px;
+    padding: 3.5rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .drop-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(124,92,252,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(124,92,252,0.05);
+  }
+  .drop-zone.has-file { border-style: solid; border-color: var(--accent); }
+
+  .drop-icon {
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: rgba(124,92,252,0.15);
+    border: 1px solid rgba(124,92,252,0.3);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1.25rem;
+    font-size: 24px;
+  }
+  .drop-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem; font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+  .drop-sub { color: var(--muted); font-size: 0.875rem; }
+  .drop-sub span { color: var(--accent2); cursor: pointer; }
+  .drop-sub span:hover { text-decoration: underline; }
+  #file-input { display: none; }
+
+  /* File info */
+  .file-info {
+    display: none;
+    align-items: center; gap: 12px;
+    background: rgba(124,92,252,0.08);
+    border: 1px solid rgba(124,92,252,0.2);
+    border-radius: 12px; padding: 12px 16px;
+    margin-top: 1rem;
+  }
+  .file-info.show { display: flex; }
+  .file-thumb {
+    width: 40px; height: 40px; border-radius: 8px;
+    background: rgba(124,92,252,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .file-name { font-weight: 500; font-size: 0.9rem; }
+  .file-size { color: var(--muted); font-size: 0.8rem; }
+  .remove-btn {
+    margin-left: auto; background: none; border: none;
+    color: var(--muted); cursor: pointer; font-size: 18px;
+    line-height: 1; padding: 4px; border-radius: 6px;
+    transition: color .15s, background .15s;
+  }
+  .remove-btn:hover { color: var(--red); background: rgba(248,113,113,0.1); }
+
+  /* Settings panel */
+  .settings {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 1.75rem;
+    margin-bottom: 1.5rem;
+    display: grid; gap: 1.5rem;
+  }
+  .settings-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: -0.5rem;
+  }
+
+  .field label {
+    display: block; font-size: 0.8rem; font-weight: 500;
+    color: var(--muted); margin-bottom: 8px; letter-spacing: 0.02em;
+  }
+
+  /* Chip selector */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 14px; border-radius: 999px;
+    border: 1px solid var(--border2);
+    background: transparent; color: var(--muted);
+    font-size: 0.82rem; font-family: 'DM Sans', sans-serif;
+    cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { border-color: var(--accent2); color: var(--accent2); }
+  .chip.active {
+    background: rgba(124,92,252,0.2);
+    border-color: var(--accent);
+    color: var(--accent2);
+  }
+
+  /* Slider */
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 4px; border-radius: 2px;
+    background: var(--surface2);
+    outline: none;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent);
+    cursor: pointer; box-shadow: 0 0 0 3px rgba(124,92,252,0.2);
+  }
+  .slider-val {
+    font-family: 'Syne', sans-serif; font-size: 0.9rem;
+    font-weight: 700; color: var(--accent2);
+    min-width: 28px; text-align: right;
+  }
+  .slider-labels { display: flex; justify-content: space-between; margin-top: 6px; }
+  .slider-labels span { font-size: 0.72rem; color: var(--muted); }
+
+  /* Grid 2-col */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media(max-width:480px){ .grid2 { grid-template-columns: 1fr; } }
+
+  /* Compress button */
+  .compress-btn {
+    width: 100%; padding: 1rem;
+    background: linear-gradient(135deg, var(--accent), #9d6fff);
+    border: none; border-radius: 14px;
+    font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700;
+    color: #fff; cursor: pointer; letter-spacing: 0.03em;
+    transition: opacity .15s, transform .15s;
+    position: relative; overflow: hidden;
+  }
+  .compress-btn:hover { opacity: .9; transform: translateY(-1px); }
+  .compress-btn:active { transform: translateY(0); }
+  .compress-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  /* Progress */
+  .progress-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 2rem;
+    margin-bottom: 1.5rem; text-align: center;
+  }
+  .progress-card.show { display: block; }
+
+  .progress-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem; color: var(--muted); margin-bottom: 1.25rem;
+  }
+  .progress-bar-wrap {
+    background: var(--surface2);
+    border-radius: 999px; height: 6px;
+    overflow: hidden; margin-bottom: 0.75rem;
+  }
+  .progress-bar {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    width: 0%; transition: width .4s ease;
+  }
+  .progress-pct {
+    font-family: 'Syne', sans-serif; font-size: 2rem;
+    font-weight: 800; color: var(--accent2);
+  }
+
+  /* Result */
+  .result-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid rgba(34,211,160,0.25);
+    border-radius: 20px; padding: 2rem;
+    margin-bottom: 1.5rem;
+  }
+  .result-card.show { display: block; }
+
+  .result-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .result-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: rgba(34,211,160,0.12);
+    border: 1px solid rgba(34,211,160,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  .result-title {
+    font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700;
+  }
+  .result-sub { font-size: 0.82rem; color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat {
+    background: var(--surface2); border-radius: 12px;
+    padding: 1rem; text-align: center;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800;
+    margin-bottom: 2px;
+  }
+  .stat-val.green { color: var(--green); }
+  .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  .download-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 0.875rem;
+    background: rgba(34,211,160,0.12);
+    border: 1px solid rgba(34,211,160,0.35);
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700;
+    color: var(--green); cursor: pointer;
+    transition: background .15s;
+    text-decoration: none;
+  }
+  .download-btn:hover { background: rgba(34,211,160,0.2); }
+
+  .another-btn {
+    display: block; width: 100%; padding: 0.75rem; margin-top: 10px;
+    background: transparent; border: 1px solid var(--border2);
+    border-radius: 12px; color: var(--muted);
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem;
+    cursor: pointer; transition: all .15s;
+  }
+  .another-btn:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+
+  /* Error */
+  .error-msg {
+    display: none; background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.25);
+    border-radius: 12px; padding: 1rem 1.25rem;
+    color: var(--red); font-size: 0.875rem;
+    margin-bottom: 1rem;
+  }
+  .error-msg.show { display: block; }
+
+  .server-note {
+    text-align: center; color: var(--muted); font-size: 0.78rem;
+    margin-top: 2rem; line-height: 1.6;
+  }
+  .server-note code {
+    background: var(--surface2); padding: 2px 7px;
+    border-radius: 5px; font-size: 0.78rem; color: var(--accent2);
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      VideoPress
+    </div>
+    <h1>Compress.<br>Keep quality.</h1>
+    <p class="subtitle">Drop your video, pick settings, download smaller.</p>
+  </header>
+
+  <!-- Drop zone -->
+  <div class="drop-zone" id="drop-zone">
+    <div class="drop-icon">🎬</div>
+    <p class="drop-title">Drop your video here</p>
+    <p class="drop-sub">or <span onclick="document.getElementById('file-input').click()">browse files</span> &nbsp;·&nbsp; MP4, MOV, MKV, AVI</p>
+    <input type="file" id="file-input" accept="video/*">
+
+    <div class="file-info" id="file-info">
+      <div class="file-thumb">🎞</div>
+      <div>
+        <div class="file-name" id="file-name"></div>
+        <div class="file-size" id="file-size-display"></div>
+      </div>
+      <button class="remove-btn" id="remove-btn" title="Remove">✕</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings">
+    <div class="settings-title">Compression settings</div>
+
+    <div class="field">
+      <label>Quality (CRF) — lower = better quality, larger file</label>
+      <div class="slider-row">
+        <span style="font-size:.72rem;color:var(--muted)">Best</span>
+        <input type="range" id="crf" min="15" max="40" value="23" step="1">
+        <span style="font-size:.72rem;color:var(--muted)">Smallest</span>
+        <span class="slider-val" id="crf-val">23</span>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>Codec</label>
+        <div class="chips">
+          <button class="chip active" data-group="codec" data-val="h264">H.264</button>
+          <button class="chip" data-group="codec" data-val="h265">H.265</button>
+          <button class="chip" data-group="codec" data-val="vp9">VP9</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Resolution</label>
+        <div class="chips">
+          <button class="chip active" data-group="scale" data-val="original">Original</button>
+          <button class="chip" data-group="scale" data-val="1080p">1080p</button>
+          <button class="chip" data-group="scale" data-val="720p">720p</button>
+          <button class="chip" data-group="scale" data-val="480p">480p</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Speed preset</label>
+      <div class="chips">
+        <button class="chip" data-group="preset" data-val="ultrafast">Ultra fast</button>
+        <button class="chip" data-group="preset" data-val="fast">Fast</button>
+        <button class="chip active" data-group="preset" data-val="medium">Balanced</button>
+        <button class="chip" data-group="preset" data-val="slow">Slow (best)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="error-msg"></div>
+
+  <!-- Compress button -->
+  <button class="compress-btn" id="compress-btn" disabled>
+    Compress Video
+  </button>
+
+  <!-- Progress -->
+  <div class="progress-card" id="progress-card">
+    <div class="progress-label" id="progress-label">Uploading video...</div>
+    <div class="progress-pct" id="progress-pct">0%</div>
+    <div class="progress-bar-wrap" style="margin-top:1rem">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div class="result-header">
+      <div class="result-icon">✅</div>
+      <div>
+        <div class="result-title">Compression complete</div>
+        <div class="result-sub" id="result-sub"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val" id="stat-before">—</div>
+        <div class="stat-label">Original</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="stat-after">—</div>
+        <div class="stat-label">Compressed</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val green" id="stat-saved">—</div>
+        <div class="stat-label">Saved</div>
+      </div>
+    </div>
+    <a class="download-btn" id="download-btn" href="#" download>
+      ⬇ Download compressed video
+    </a>
+    <button class="another-btn" id="another-btn">Compress another video</button>
+  </div>
+
+  <p class="server-note">
+    Requires the local server running on your PC.<br>
+    Open PowerShell and run: <code>python server.py</code>
+  </p>
+
+</div>
+
+<script>
+const SERVER = 'http://localhost:5000';
+
+let selectedFile = null;
+let settings = { codec: 'h264', scale: 'original', preset: 'medium' };
+
+// Drop zone
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) setFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+document.getElementById('remove-btn').addEventListener('click', e => { e.stopPropagation(); clearFile(); });
+
+function setFile(f) {
+  selectedFile = f;
+  document.getElementById('file-name').textContent = f.name;
+  document.getElementById('file-size-display').textContent = humanSize(f.size);
+  document.getElementById('file-info').classList.add('show');
+  dropZone.classList.add('has-file');
+  document.querySelector('.drop-icon').style.display = 'none';
+  document.querySelector('.drop-title').style.display = 'none';
+  document.querySelector('.drop-sub').style.display = 'none';
+  document.getElementById('compress-btn').disabled = false;
+  hideError();
+}
+
+function clearFile() {
+  selectedFile = null; fileInput.value = '';
+  document.getElementById('file-info').classList.remove('show');
+  dropZone.classList.remove('has-file');
+  document.querySelector('.drop-icon').style.display = '';
+  document.querySelector('.drop-title').style.display = '';
+  document.querySelector('.drop-sub').style.display = '';
+  document.getElementById('compress-btn').disabled = true;
+}
+
+// CRF slider
+const crfSlider = document.getElementById('crf');
+const crfVal = document.getElementById('crf-val');
+crfSlider.addEventListener('input', () => crfVal.textContent = crfSlider.value);
+
+// Chips
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const group = chip.dataset.group;
+    document.querySelectorAll(`.chip[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    settings[group] = chip.dataset.val;
+  });
+});
+
+// Compress
+document.getElementById('compress-btn').addEventListener('click', async () => {
+  if (!selectedFile) return;
+  hideError();
+  showProgress('Uploading video...');
+
+  const fd = new FormData();
+  fd.append('video', selectedFile);
+  fd.append('crf', crfSlider.value);
+  fd.append('preset', settings.preset);
+  fd.append('scale', settings.scale);
+  fd.append('codec', settings.codec);
+
+  try {
+    const res = await fetch(`${SERVER}/compress`, { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(`Server error ${res.status}`);
+    const { job_id } = await res.json();
+    pollStatus(job_id);
+  } catch(e) {
+    hideProgress();
+    showError('Could not connect to the local server. Make sure <code>python server.py</code> is running.');
+  }
+});
+
+function pollStatus(jobId) {
+  const iv = setInterval(async () => {
+    try {
+      const res = await fetch(`${SERVER}/status/${jobId}`);
+      const job = await res.json();
+
+      if (job.status === 'compressing' || job.status === 'queued') {
+        setProgress(job.progress || 0, job.message || 'Processing...');
+      } else if (job.status === 'done') {
+        clearInterval(iv);
+        hideProgress();
+        showResult(job, jobId);
+      } else if (job.status === 'error') {
+        clearInterval(iv);
+        hideProgress();
+        showError(job.message || 'Compression failed.');
+      }
+    } catch(e) {
+      clearInterval(iv);
+      hideProgress();
+      showError('Lost connection to server.');
+    }
+  }, 800);
+}
+
+function showProgress(msg) {
+  document.getElementById('progress-card').classList.add('show');
+  document.getElementById('compress-btn').disabled = true;
+  setProgress(0, msg);
+}
+
+function setProgress(pct, msg) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-label').textContent = msg;
+}
+
+function hideProgress() {
+  document.getElementById('progress-card').classList.remove('show');
+  document.getElementById('compress-btn').disabled = false;
+}
+
+function showResult(job, jobId) {
+  document.getElementById('result-card').classList.add('show');
+  document.getElementById('stat-before').textContent = humanSize(job.input_size);
+  document.getElementById('stat-after').textContent = humanSize(job.output_size);
+  document.getElementById('stat-saved').textContent = job.saved_pct + '%';
+  document.getElementById('result-sub').textContent = `${job.filename}`;
+  const dlBtn = document.getElementById('download-btn');
+  dlBtn.href = `${SERVER}/download/${jobId}`;
+  dlBtn.download = job.filename;
+}
+
+document.getElementById('another-btn').addEventListener('click', () => {
+  clearFile();
+  document.getElementById('result-card').classList.remove('show');
+});
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.innerHTML = msg; el.classList.add('show');
+}
+function hideError() { document.getElementById('error-msg').classList.remove('show'); }
+
+function humanSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
+  return (b/1073741824).toFixed(2) + ' GB';
+}
+</script>
+</body>
+</html>
